@@ -77,6 +77,9 @@ export default function AgendaCitas() {
     const [menuEstadoAbiertoId, setMenuEstadoAbiertoId] = useState(null);
     const [monto_reserva, setMontoReserva] = useState("");
     const [motivo_reserva, setMotivoReserva] = useState("");
+    const [popupEliminarReservasPorRut, setPopupEliminarReservasPorRut] = useState(false);
+    const [confirmarEliminacionMasiva, setConfirmarEliminacionMasiva] = useState(false);
+    const [rutEliminarReservas, setRutEliminarReservas] = useState("");
 
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -706,6 +709,42 @@ export default function AgendaCitas() {
         }
     }
 
+    async function eliminarTodasLasReservasPorRut(rutEliminarReservas) {
+        try {
+            if (!rutEliminarReservas || rutEliminarReservas.trim() === "") {
+                return toast.error("Ingresa el RUT del paciente");
+            }
+
+            const res = await fetch(`${API}/reservaPacientes/eliminarTodosPorRut`, {
+                method: "POST",
+                headers: { Accept: "application/json", "Content-Type": "application/json" },
+                body: JSON.stringify({rut: rutEliminarReservas}),
+            });
+
+            if (!res.ok) {
+                return toast.error("No se ha podido eliminar las reservas. Intente mas tarde.");
+            }
+
+            const respuestaBackend = await res.json();
+            if (respuestaBackend.message === true) {
+                setPopupEliminarReservasPorRut(false);
+                setConfirmarEliminacionMasiva(false);
+                setRutEliminarReservas("");
+                listarTablaCitas();
+                return toast.success("Las reservas han sido eliminadas correctamente.");
+            }
+
+            return toast.error(
+                typeof respuestaBackend.message === "string"
+                    ? respuestaBackend.message
+                    : "No se ha podido eliminar las reservas. Intente mas tarde."
+            );
+        } catch (error) {
+            console.log(error);
+            return toast.error("No hay conexion con el servidor por favor contacte a Soporte");
+        }
+    }
+
     function exportarAExcel() {
         if (!dataLista || dataLista.length === 0) {
             return toast.error("No hay datos para exportar.");
@@ -736,6 +775,15 @@ export default function AgendaCitas() {
         XLSX.writeFile(workbook, `reservaciones_${hoyCivil()}.xlsx`);
         toast.success("Archivo Excel exportado correctamente.");
     }
+
+
+
+
+
+
+
+
+
 
     function renderMenuAccionesReserva(data, opciones = {}) {
         // textoBoton/estiloBoton/claseBoton: variantes de presentación (la tarjeta
@@ -930,6 +978,19 @@ export default function AgendaCitas() {
                         </div>
                         </div>
                         <div className="flex flex-wrap items-stretch gap-2 [&>*]:h-11 [&>*]:flex-1 [&>*]:min-w-[140px] [&_button]:h-11 [&_button]:w-full">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setConfirmarEliminacionMasiva(false);
+                                setPopupEliminarReservasPorRut(true);
+                            }}
+                            className="flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 bg-white px-4 text-[13px] font-semibold text-rose-600 shadow-sm transition-all hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span>Eliminador Masivo</span>
+                        </button>
                         <button
                             type="button"
                             onClick={() => router.push("/dashboard/calendario")}
@@ -1233,6 +1294,97 @@ export default function AgendaCitas() {
                     </div>
                 </div>
             </div>
+
+            {/* ============================================================
+                POPUP ELIMINAR RESERVAS POR RUT
+            ============================================================ */}
+            {popupEliminarReservasPorRut && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div
+                        className="fixed inset-0 bg-black/30 backdrop-blur-sm"
+                        onClick={() => {
+                            setPopupEliminarReservasPorRut(false);
+                            setConfirmarEliminacionMasiva(false);
+                            setRutEliminarReservas("");
+                        }}
+                    />
+                    <div className="relative w-full max-w-md overflow-hidden rounded-[32px] border border-slate-200 bg-white shadow-sm">
+                        <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-5">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-500">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-slate-800">
+                                    {confirmarEliminacionMasiva ? "Confirmar eliminación" : "Eliminar reservas del paciente"}
+                                </h3>
+                                <p className="text-[11px] font-medium text-slate-400">Todas las reservas asociadas a un RUT</p>
+                            </div>
+                        </div>
+                        {confirmarEliminacionMasiva ? (
+                            <div className="space-y-3 px-6 py-5">
+                                <p className="text-[13px] leading-relaxed text-slate-600">
+                                    ¿Estás seguro de que deseas eliminar <span className="font-bold text-slate-800">TODAS LAS RESERVAS</span> del RUT {rutEliminarReservas}?
+                                </p>
+                                <p className="rounded-2xl bg-rose-50 px-4 py-3 text-[13px] font-semibold leading-relaxed text-rose-700">
+                                    Esta acción no es reversible.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3 px-6 py-5">
+                                <p className="text-[13px] leading-relaxed text-slate-600">
+                                    Ingresa el RUT del paciente cuyas reservas quieres eliminar.
+                                </p>
+                                <div className="space-y-2">
+                                    <label htmlFor="rut-eliminar-reservas" className="ml-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                                        RUT paciente
+                                    </label>
+                                    <ShadcnInput
+                                        id="rut-eliminar-reservas"
+                                        value={rutEliminarReservas}
+                                        onChange={(e) => setRutEliminarReservas(e.target.value)}
+                                        placeholder="12.345.678-9"
+                                        className="h-11 rounded-xl border-slate-200"
+                                    />
+                                </div>
+                            </div>
+                        )}
+                        <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (confirmarEliminacionMasiva) {
+                                        setConfirmarEliminacionMasiva(false);
+                                        return;
+                                    }
+                                    setPopupEliminarReservasPorRut(false);
+                                    setRutEliminarReservas("");
+                                }}
+                                className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-all hover:bg-slate-50 active:scale-[0.98]"
+                            >
+                                {confirmarEliminacionMasiva ? "Volver" : "Cancelar"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (!confirmarEliminacionMasiva) {
+                                        if (!rutEliminarReservas || rutEliminarReservas.trim() === "") {
+                                            return toast.error("Ingresa el RUT del paciente");
+                                        }
+                                        setConfirmarEliminacionMasiva(true);
+                                        return;
+                                    }
+                                    eliminarTodasLasReservasPorRut(rutEliminarReservas);
+                                }}
+                                className="rounded-2xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-rose-700 active:scale-[0.98]"
+                            >
+                                {confirmarEliminacionMasiva ? "Sí, eliminar todas" : "Eliminar reservas"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
